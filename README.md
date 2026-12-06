@@ -18,15 +18,15 @@ English | [简体中文](README_CN.md)
 
 ---
 
-## Why Does Antigravity CLI (`agy 1.5.20`) Flicker in `tmux`?
+## Why Does Antigravity CLI (`agy 1.5.20–1.5.25`) Flicker in `tmux`?
 
-Packet-level PTY capture on **Antigravity CLI `1.5.20`** revealed the root cause:
+Packet-level PTY capture on **Antigravity CLI `1.5.20–1.5.25`–`1.5.25`** revealed the root cause:
 
 1. During streaming output, `agy` redraws the TUI every **100ms (10Hz)** using:
    - `\x1b[?25l` (hide cursor)
    - cursor jump to top + dozens of `\x1b[K` (erase entire line to black) + rewrite full text (~3KB per frame)
    - `\x1b[?25h` (show cursor)
-2. Although `agy 1.5.20` internally contains Mode 2026 code, it probes terminal support on startup via **DECRQM (`\x1b[?2026$p`)**. Inside `tmux` (especially detached startup `tmux new -d` before `attach`, or terminals/multiplexers that don't reply to DECRQM in time), the probe fails and `agy` silently disables Mode 2026 — emitting **`0` synchronized update frames**.
+2. Although `agy` (verified up to `1.5.25`) internally contains Mode 2026 code, it probes terminal support on startup via **DECRQM (`\x1b[?2026$p`)**. Inside `tmux` (especially detached startup `tmux new -d` before `attach`, or terminals/multiplexers that don't reply to DECRQM in time), the probe fails and `agy` silently disables Mode 2026 — emitting **`0` synchronized update frames**.
 3. Over `PTY` / `SSH` / `tmux`, each 3KB redraw gets split into multiple chunks (3–8ms apart). High-refresh-rate terminals like **Ghostty / cmux (120fps Metal)** or **Termius** render the intermediate "erased-to-black" state before the text is redrawn, causing severe flickering (especially visible on bold/highlighted text).
 4. By contrast, tools like Claude Code reliably emit `\x1b[?2026h ... \x1b[?2026l` inside `tmux`, allowing `tmux 3.3+` (`sync` feature) to buffer the entire frame in memory and send only the diff.
 
@@ -129,7 +129,7 @@ tmux source-file ~/.tmux.conf
 ## Compatibility
 
 - **OS**: macOS, Linux (any POSIX system with Python 3.8+ and `pty`)
-- **Verified with**: Antigravity CLI `1.5.20`, `tmux 3.8`, `cmux 0.65.2` (libghostty), `Ghostty`, `Termius` (iOS & macOS), `SSH`
+- **Verified with**: Antigravity CLI `1.5.20–1.5.25`, `tmux 3.8`, `cmux 0.65.2` (libghostty), `Ghostty`, `Termius` (iOS & macOS), `SSH`
 - **Also works for**: Any other TUI CLI tool that brackets redraws with `\x1b[?25l ... \x1b[?25h` but forgets to emit Mode 2026 `\x1b[?2026h ... \x1b[?2026l`.
 
 ---
